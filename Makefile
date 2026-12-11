@@ -12,5 +12,4 @@ clean:
 # Test-only dependencies; yyjson itself must be installed as a system
 # library (headers + -lyyjson), which opam does not provide.
 deps:
-	opam install alcotest base sexplib json-data-encoding ppx_sexp_conv \
-	  ppx_compare ezjsonm
+	opam install alcotest base sexplib ppx_sexp_conv ppx_compare
