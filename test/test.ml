@@ -331,6 +331,35 @@ let object_stepping () =
   check (option (list string)) "NUL in a key" (Some [ "a\000b" ]) (keys nul)
 ;;
 
+(* The positional readers: the element, or the sentinel, and nothing allocated
+   on the way. They must agree with the general readers on what they accept. *)
+let positional () =
+  let doc = of_string {|["new",64000.5,10,"x",null,[1]]|} in
+  let level = value_of_doc doc in
+  let nan_at ~length i = Float.is_nan (float_at level ~length i) in
+  check (Alcotest.float 0.) "real" 64000.5 (float_at level ~length:6 1);
+  check (Alcotest.float 0.) "integer" 10. (float_at level ~length:6 2);
+  check bool "a string is not a number" true (nan_at ~length:6 0);
+  check bool "null is not a number" true (nan_at ~length:6 4);
+  check bool "an array is not a number" true (nan_at ~length:6 5);
+  check bool "another length" true (nan_at ~length:3 1);
+  check bool "out of range" true (nan_at ~length:6 6);
+  check bool "negative index" true (nan_at ~length:6 (-1));
+  check bool "not an array" true (Float.is_nan (float_at (value_of_doc (of_string "1.5")) ~length:1 0));
+  check (option string) "string" (Some "new") (string_at level ~length:6 0);
+  check (option string) "a number is not a string" None (string_at level ~length:6 1);
+  check (option string) "another length" None (string_at level ~length:5 0);
+  check (option string) "out of range" None (string_at level ~length:6 6);
+  let words f =
+    let before = Stdlib.Gc.minor_words () in
+    for _ = 1 to 1000 do ignore (Sys.opaque_identity (f ())) done;
+    Int.of_float (Stdlib.Gc.minor_words () -. before) / 1000
+  in
+  check int "float_at allocates nothing" 0 (words (fun () -> Float.is_nan (float_at level ~length:6 1)));
+  free_doc doc;
+  check bool "a freed document is not read" true (Float.is_nan (float_at level ~length:6 1))
+;;
+
 let basic =
   [ test_case "version" `Quick version
   ; test_case "direct object lookup" `Quick object_lookup
@@ -345,8 +374,10 @@ let basic =
   ; test_case "ordered lookup" `Quick ordered_lookup
   ; test_case "array stepping" `Quick array_stepping
   ; test_case "object stepping" `Quick object_stepping
+  ; test_case "positional readers" `Quick positional
   ; equal_int64 [ "8499394102736"; "8499394110956" ]
   ]
 ;;
+
 
 let () = run "yyjson" [ "basic", basic ]

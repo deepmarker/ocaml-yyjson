@@ -89,6 +89,27 @@ val packed_decimal : value -> int
     packs — a caller that has to tell those apart takes the general path. *)
 val packed_decimal_at : value -> length:int -> int -> int
 
+(** [float_at value ~length i] is element [i] of [value], an array of exactly
+    [length] elements, as a float: any JSON number, as {!float_value} reads
+    it, but without building a handle for the element and without boxing the
+    result. [nan] if [value] is not such an array, [i] is out of range, or the
+    element is not a number; so is a [NaN] the document was read allowing, and
+    a caller that gets [nan] takes the general path, which tells them apart (and
+    raises, where the document was freed). It is an [external] so that the
+    float stays unboxed in every build profile. *)
+external float_at
+  :  value
+  -> length:int
+  -> int
+  -> (float[@unboxed])
+  = "ml_yyjson_get_float_at_byte" "ml_yyjson_get_float_at"
+[@@noalloc]
+
+(** [string_at value ~length i] is {!string_value} of element [i] of [value],
+    an array of exactly [length] elements, read without a handle for the
+    element. [None] on any mismatch, as {!packed_decimal_at}. *)
+val string_at : value -> length:int -> int -> string option
+
 (** [Int.min_int], which is no packed decimal's value. *)
 val not_a_packed_decimal : int
 

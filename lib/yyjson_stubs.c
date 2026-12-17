@@ -4,6 +4,7 @@
 #include <caml/custom.h>
 #include <caml/fail.h>
 #include <caml/bigarray.h>
+#include <math.h>
 #include <yyjson.h>
 
 static void doc_free(value doc) {
@@ -566,6 +567,50 @@ CAMLprim value ml_yyjson_get_real(value doc, value v) {
     CAMLreturn(x);
 }
 /* Correct for all three number subtypes, including u64 > INT64_MAX. */
+/* Element [i] of an array of exactly [length] elements, as a double, with no
+   handle built for the array or the element and no boxed float on the way
+   back: the OCaml side declares it [@unboxed] and [@@noalloc], and as an
+   [external] in the interface, so it stays unboxed whatever the build
+   profile inlines. [v] is the [value] record itself, its document and its
+   node. Any mismatch -- a document that was freed, not an array, another
+   length, an index out of range, an element that is not a number -- is NaN.
+   A JSON number is never NaN unless the document was read allowing it, and a
+   caller that gets NaN takes its general path, which raises for a freed
+   document and decides what to make of the element otherwise. */
+double ml_yyjson_get_float_at(value v, value length, value i) {
+    if (Doc_val(Field(v, 0)) == NULL) return NAN;
+    yyjson_val *arr = Ptr_val(Field(v, 1));
+    intnat n = Long_val(length);
+    intnat idx = Long_val(i);
+    if (!yyjson_is_arr(arr) || n < 0 || yyjson_arr_size(arr) != (size_t)n) return NAN;
+    if (idx < 0 || idx >= n) return NAN;
+    yyjson_val *element = yyjson_arr_get(arr, (size_t)idx);
+    if (!yyjson_is_num(element)) return NAN;
+    return yyjson_get_num(element);
+}
+
+CAMLprim value ml_yyjson_get_float_at_byte(value v, value length, value i) {
+    return caml_copy_double(ml_yyjson_get_float_at(v, length, i));
+}
+
+/* The same for a string: [None] on any mismatch, the string copied
+   otherwise. */
+CAMLprim value ml_yyjson_get_string_at(value doc, value v, value length, value i) {
+    CAMLparam4(doc, v, length, i);
+    CAMLlocal2(s, some);
+    yyjson_val *arr = Ptr_val(v);
+    intnat n = Long_val(length);
+    intnat idx = Long_val(i);
+    if (!yyjson_is_arr(arr) || n < 0 || yyjson_arr_size(arr) != (size_t)n) CAMLreturn(Val_none);
+    if (idx < 0 || idx >= n) CAMLreturn(Val_none);
+    yyjson_val *element = yyjson_arr_get(arr, (size_t)idx);
+    const char *str = yyjson_get_str(element);
+    if (str == NULL) CAMLreturn(Val_none);
+    s = caml_alloc_initialized_string(yyjson_get_len(element), str);
+    some = caml_alloc_some(s);
+    CAMLreturn(some);
+}
+
 CAMLprim value ml_yyjson_get_num(value doc, value v) {
     CAMLparam2(doc, v);
     CAMLlocal1(x);

@@ -172,6 +172,31 @@ let packed_decimal_at { doc; va } ~length i =
   get_packed_decimal_at_unsafe doc va length i
 ;;
 
+(* [float_at] is an [external] in the interface too: the float comes back
+   unboxed, and a function returning one boxes it wherever it is not inlined,
+   which is everywhere in a build without cross-module inlining. See
+   yyjson_stubs.c. *)
+external float_at
+  :  value
+  -> length:int
+  -> int
+  -> (float[@unboxed])
+  = "ml_yyjson_get_float_at_byte" "ml_yyjson_get_float_at"
+[@@noalloc]
+
+external get_string_at_unsafe
+  :  doc
+  -> va
+  -> int
+  -> int
+  -> string option
+  = "ml_yyjson_get_string_at"
+
+let string_at { doc; va } ~length i =
+  check doc;
+  get_string_at_unsafe doc va length i
+;;
+
 let bool_value { doc; va } =
   match get_type doc va with
   | Bool -> Some (get_bool doc va)
