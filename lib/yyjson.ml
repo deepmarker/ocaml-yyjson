@@ -108,10 +108,27 @@ let[@inline] get_bool doc va =
 ;;
 
 (* alloc *)
-external get_int64_unsafe : doc -> va -> int64 = "ml_yyjson_get_sint"
-external get_uint64_unsafe : doc -> va -> int64 = "ml_yyjson_get_uint"
+external get_int64_unsafe
+  :  doc
+  -> va
+  -> (int64[@unboxed])
+  = "ml_yyjson_get_sint" "ml_yyjson_get_sint_unboxed"
+[@@noalloc]
+
+external get_uint64_unsafe
+  :  doc
+  -> va
+  -> (int64[@unboxed])
+  = "ml_yyjson_get_uint" "ml_yyjson_get_uint_unboxed"
+[@@noalloc]
+
 external _get_real : doc -> va -> float = "ml_yyjson_get_real"
-external get_num_unsafe : doc -> va -> float = "ml_yyjson_get_num"
+external get_num_unsafe
+  :  doc
+  -> va
+  -> (float[@unboxed])
+  = "ml_yyjson_get_num" "ml_yyjson_get_num_unboxed"
+[@@noalloc]
 external get_string_unsafe : doc -> va -> string = "ml_yyjson_get_str"
 
 let[@inline] get_int64 doc va =

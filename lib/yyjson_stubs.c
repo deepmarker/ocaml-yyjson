@@ -547,6 +547,26 @@ CAMLprim value ml_yyjson_get_sint_int(value doc, value v) {
     return Val_long(yyjson_get_sint(Ptr_val(v)));
 }
 
+/* The native entry points of the integer and number readers return the C
+   value unboxed, and the OCaml side declares them [@unboxed] and [@@noalloc]:
+   the box is then built inline on the minor heap, where [caml_copy_int64]
+   from C made a custom block through the slow allocator for each integer a
+   decoder read. The bytecode stubs below are the boxed versions. */
+int64_t ml_yyjson_get_sint_unboxed(value doc, value v) {
+    (void)doc;
+    return yyjson_get_sint(Ptr_val(v));
+}
+
+int64_t ml_yyjson_get_uint_unboxed(value doc, value v) {
+    (void)doc;
+    return (int64_t)yyjson_get_uint(Ptr_val(v));
+}
+
+double ml_yyjson_get_num_unboxed(value doc, value v) {
+    (void)doc;
+    return yyjson_get_num(Ptr_val(v));
+}
+
 CAMLprim value ml_yyjson_get_sint(value doc, value v) {
     CAMLparam2(doc, v);
     CAMLlocal1(x);
